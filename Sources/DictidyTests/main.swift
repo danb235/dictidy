@@ -152,7 +152,15 @@ check("migrate oldest Auto Clean default", Instruction.migratedDefaults([
 ]).first?.systemPrompt == Instruction.autoCleanPrompt)
 check("missing and previous default base upgrade",
       Instruction.migratedBaseSystemPrompt(nil) == Instruction.baseSystemPromptDefault
-      && Instruction.migratedBaseSystemPrompt(Instruction.legacyBaseSystemPrompt) == Instruction.baseSystemPromptDefault)
+      && Instruction.formerBaseSystemPrompts.count == 2
+      && Instruction.formerBaseSystemPrompts.allSatisfy {
+          $0 != Instruction.baseSystemPromptDefault
+              && Instruction.migratedBaseSystemPrompt($0) == Instruction.baseSystemPromptDefault
+      })
+check("base keeps a spoken greeting on the opening line",
+      Instruction.baseSystemPromptDefault.contains("keep it on that line")
+      && !Instruction.baseSystemPromptDefault.contains("must each be on their own line")
+      && Instruction.greetingBlockBaseSystemPrompt.contains("must each be on their own line"))
 check("custom and empty base remain intact",
       Instruction.migratedBaseSystemPrompt("My custom base") == "My custom base"
       && Instruction.migratedBaseSystemPrompt("") == "")

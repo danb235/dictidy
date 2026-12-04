@@ -9,6 +9,12 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+### Changed
+- **Greetings stay on the opening line.** Say "Hey Rose, my apologies for the delay" and that is how
+  it comes out, instead of "Hey Rose," set apart as its own paragraph like a formal letter. A greeting
+  you already typed on its own line stays there. If you have edited the shared writing rules under
+  Settings → Instructions, yours are left as they are.
+
 ## [2.6.0] - 2026-11-24
 
 ### Added
