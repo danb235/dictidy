@@ -9,6 +9,8 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-04
+
 ### Changed
 - **Greetings stay on the opening line.** Say "Hey Rose, my apologies for the delay" and that is how
   it comes out, instead of "Hey Rose," set apart as its own paragraph like a formal letter. A greeting
