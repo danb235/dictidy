@@ -14,9 +14,16 @@ public struct Correction: Identifiable, Codable, Equatable {
         self.replacement = replacement
     }
 
-    var isComplete: Bool {
+    /// Both sides are filled in, so the correction can be applied.
+    public var isComplete: Bool {
         !heard.trimmingCharacters(in: .whitespaces).isEmpty
             && !replacement.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// Neither side is filled in: a row that was added and never used.
+    public var isBlank: Bool {
+        heard.trimmingCharacters(in: .whitespaces).isEmpty
+            && replacement.trimmingCharacters(in: .whitespaces).isEmpty
     }
 }
 
@@ -53,6 +60,75 @@ public enum Corrections {
             }
         }
         return result
+    }
+
+    /// The corrections whose heard or written form contains `query`, ignoring case. A blank query
+    /// returns the whole list.
+    public static func search(_ corrections: [Correction], for query: String) -> [Correction] {
+        let needle = query.trimmingCharacters(in: .whitespaces)
+        guard !needle.isEmpty else { return corrections }
+        return corrections.filter {
+            $0.heard.localizedCaseInsensitiveContains(needle)
+                || $0.replacement.localizedCaseInsensitiveContains(needle)
+        }
+    }
+
+    /// Rows that repeat a heard word already listed above them, ignoring case. The first entry is the
+    /// one dictation applies, so only the later ones are flagged.
+    public static func duplicateIDs(_ corrections: [Correction]) -> Set<UUID> {
+        var seen = Set<String>()
+        var duplicates = Set<UUID>()
+        for correction in corrections {
+            let key = correction.heard.trimmingCharacters(in: .whitespaces).lowercased()
+            guard !key.isEmpty else { continue }
+            if !seen.insert(key).inserted { duplicates.insert(correction.id) }
+        }
+        return duplicates
+    }
+
+    /// The list without rows that were added and left empty.
+    public static func withoutBlankRows(_ corrections: [Correction]) -> [Correction] {
+        corrections.filter { !$0.isBlank }
+    }
+
+    /// What importing pasted text would do, shown before the user confirms.
+    public struct ImportSummary: Equatable {
+        /// Lines read as a correction.
+        public var recognized: Int
+        /// Of those, how many replace a word already in the list.
+        public var updating: Int
+        /// Lines with text that could not be read as a correction.
+        public var skipped: Int
+
+        public init(recognized: Int, updating: Int, skipped: Int) {
+            self.recognized = recognized
+            self.updating = updating
+            self.skipped = skipped
+        }
+
+        public var description: String {
+            guard recognized > 0 || skipped > 0 else { return "Nothing pasted yet." }
+            var parts = [recognized == 1 ? "1 correction recognized" : "\(recognized) corrections recognized"]
+            if updating > 0 {
+                parts.append(updating == 1 ? "1 updates a word already in your list"
+                                           : "\(updating) update words already in your list")
+            }
+            if skipped > 0 {
+                parts.append(skipped == 1 ? "1 line skipped (no arrow, or one side empty)"
+                                          : "\(skipped) lines skipped (no arrow, or one side empty)")
+            }
+            return parts.joined(separator: ". ") + "."
+        }
+    }
+
+    public static func importSummary(_ text: String, into existing: [Correction]) -> ImportSummary {
+        let parsed = parse(text)
+        let lines = text.split(whereSeparator: \.isNewline)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+        let known = Set(existing.map { $0.heard.lowercased() })
+        return ImportSummary(recognized: parsed.count,
+                             updating: parsed.filter { known.contains($0.heard.lowercased()) }.count,
+                             skipped: lines - parsed.count)
     }
 
     /// Replaces each heard word or phrase, as a whole word and ignoring case, with its correction.

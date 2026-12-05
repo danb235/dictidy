@@ -9,6 +9,16 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+### Changed
+- **Corrections have their own tab.** Find them under Settings → Corrections, with the whole list in
+  view instead of a short scrolling box tucked inside Instructions. Search to check whether a name is
+  already there, and see at a glance how many you have.
+- **Adding a correction puts you right in it.** Click + and the new row appears in view with the
+  cursor ready. Press Return after "Write as" to start the next one.
+- **Import List replaces Paste a List.** It now says what to paste, and tells you how many corrections
+  it recognized and which lines it skipped before you confirm.
+- **Repeated words are flagged.** A warning marks a word that is in your list twice.
+
 ## [2.6.1] - 2026-12-04
 
 ### Changed

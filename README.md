@@ -110,7 +110,8 @@ Editable **Base instructions** supply shared rules for preserving meaning, retur
 and formatting emails. The selected style controls how much to change the writing.
 
 **Corrections** fix names and words that dictation keeps getting wrong, such as a colleague's name.
-Add each word as you hear it typed and how it should be written, or paste a list like `Scott → Scot`.
+Under **Settings → Corrections**, add each word as you hear it typed and how it should be written, or
+import a list like `Scott → Scot`. Search the list to check what is already there.
 Dictidy suggests the correct spellings to Whisper, replaces the words in every dictated transcript
 (including plain Dictate), and includes the list in every rewrite. New installs start with an empty list.
 

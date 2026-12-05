@@ -5,7 +5,7 @@ import DictidyKit
 
 /// Which Settings tab to show — lets the menu deep-link to the relevant setup step.
 enum SettingsTab: Hashable {
-    case rewrite, instructions, dictation, general
+    case rewrite, instructions, corrections, dictation, general
 }
 
 /// Which dictation action a recording performs when it stops.

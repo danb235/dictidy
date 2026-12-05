@@ -11,6 +11,9 @@ struct SettingsView: View {
             InstructionsTab()
                 .tabItem { Label("Instructions", systemImage: "text.badge.checkmark") }
                 .tag(SettingsTab.instructions)
+            CorrectionsTab()
+                .tabItem { Label("Corrections", systemImage: "textformat.abc") }
+                .tag(SettingsTab.corrections)
             DictationTab()
                 .tabItem { Label("Dictation", systemImage: "mic") }
                 .tag(SettingsTab.dictation)

@@ -241,6 +241,28 @@ do {
     check("apply treats regex characters literally",
           Corrections.apply([Correction(heard: "C++", replacement: "$1 Cpp")], to: "I like C++ a lot") == "I like $1 Cpp a lot")
     check("apply with no corrections returns the text", Corrections.apply([], to: "Hello") == "Hello")
+    check("search matches either column, ignoring case",
+          Corrections.search(list, for: "vij").map(\.heard) == ["VJ"]
+          && Corrections.search(list, for: " SCOT ").map(\.heard) == ["Scott"]
+          && Corrections.search(list, for: "zzz").isEmpty)
+    check("a blank search returns the whole list", Corrections.search(list, for: "  ") == list)
+    let repeated = list + [Correction(heard: " scott ", replacement: "Scotty"), Correction(heard: "", replacement: "")]
+    check("duplicateIDs flags only the later repeat, never blank rows",
+          Corrections.duplicateIDs(repeated) == [repeated[4].id] && Corrections.duplicateIDs(list).isEmpty)
+    check("withoutBlankRows drops untouched rows and keeps half-filled ones",
+          Corrections.withoutBlankRows(repeated + [Correction(heard: "Half", replacement: "")]).map(\.heard)
+            == ["Scott", "VJ", "Add Intelligence", "  ", " scott ", "Half"])
+    check("blank and complete are distinct states",
+          Correction(heard: " ", replacement: "").isBlank && !Correction(heard: "a", replacement: "").isBlank
+          && !Correction(heard: "a", replacement: "").isComplete && Correction(heard: "a", replacement: "b").isComplete)
+    let summary = Corrections.importSummary("scott -> Scotty\nCody → Kodi\n\nno arrow here\nEmpty →", into: list)
+    check("importSummary counts recognized, updating, and skipped lines",
+          summary == Corrections.ImportSummary(recognized: 2, updating: 1, skipped: 2))
+    check("importSummary describes itself in plain words",
+          summary.description == "2 corrections recognized. 1 updates a word already in your list. "
+            + "2 lines skipped (no arrow, or one side empty)."
+          && Corrections.importSummary("", into: list).description == "Nothing pasted yet."
+          && Corrections.importSummary("A -> B", into: []).description == "1 correction recognized.")
 
     let merged = Corrections.merge([Correction(heard: "scott", replacement: "Scotty"),
                                     Correction(heard: "Cody", replacement: "Kodi")], into: list)

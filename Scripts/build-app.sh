@@ -25,10 +25,37 @@ fi
 # Host-arch build (arm64 on Apple Silicon). Universal (--arch arm64 --arch x86_64) is intentionally
 # NOT used: it requires full Xcode's XCBuild, which the Command Line Tools lack, and Dictidy targets
 # Apple Silicon (Metal-accelerated whisper). The CI release runner is arm64, so releases are arm64.
-echo "==> Building (${CONFIG})..."
-swift build -c "$CONFIG"
+# From the macOS 27 SDK on, SwiftUI's @State and its siblings are macros whose compiler plugin ships
+# only inside Xcode, so a Command Line Tools build fails with "cannot find '$name' in scope". When the
+# plugin is missing, build against the newest older SDK the tools carry and use the native build
+# system, which needs no Xcode either. Set SDKROOT yourself to override.
+BUILD_FLAGS=""
+DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
+if [ -z "${SDKROOT:-}" ] && [ -d "$DEV_DIR/SDKs" ] \
+    && [ ! -e "$DEV_DIR/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]; then
+    SDK_MAJOR="$(xcrun --show-sdk-version 2>/dev/null | cut -d. -f1)"
+    if [ "${SDK_MAJOR:-0}" -ge 27 ]; then
+        OLDER_SDK="$(ls -d "$DEV_DIR"/SDKs/MacOSX[0-9]*.sdk 2>/dev/null \
+            | awk -F'MacOSX|[.]sdk' '{ split($2, v, "."); if (v[1] < 27) print v[1] * 1000 + v[2], $0 }' \
+            | sort -n | tail -1 | cut -d' ' -f2-)"
+        if [ -n "$OLDER_SDK" ]; then
+            echo "==> Command Line Tools lack the SwiftUI macro plugin; building against $(basename "$OLDER_SDK")."
+            export SDKROOT="$OLDER_SDK"
+            BUILD_FLAGS="--build-system native"
+        else
+            echo "ERROR: The macOS ${SDK_MAJOR} Command Line Tools SDK needs Xcode's SwiftUI macro plugin, and no" >&2
+            echo "       older SDK is installed. Install Xcode and run: sudo xcode-select -s /Applications/Xcode.app" >&2
+            exit 1
+        fi
+    fi
+fi
 
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+echo "==> Building (${CONFIG})..."
+# shellcheck disable=SC2086  # BUILD_FLAGS is intentionally word-split
+swift build -c "$CONFIG" $BUILD_FLAGS
+
+# shellcheck disable=SC2086
+BIN_DIR="$(swift build -c "$CONFIG" $BUILD_FLAGS --show-bin-path)"
 BIN_PATH="$BIN_DIR/$APP_NAME"
 if [ ! -f "$BIN_PATH" ]; then
     echo "ERROR: Built binary not found at ${BIN_PATH}" >&2
