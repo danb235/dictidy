@@ -9,6 +9,8 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-04
+
 ### Changed
 - **Corrections have their own tab.** Find them under Settings → Corrections, with the whole list in
   view instead of a short scrolling box tucked inside Instructions. Search to check whether a name is
