@@ -5,10 +5,10 @@ import Foundation
 public enum AudioLevel {
 
     /// Loudness at or below this reads as silence: room tone and the hiss of an open mic.
-    public static let silenceDB: Double = -55
-    /// Loudness at or above this fills the meter. Set at an ordinary speaking voice an arm's length
-    /// from a laptop mic, so normal dictation plays the whole animation instead of half of it.
-    public static let fullDB: Double = -32
+    public static let silenceDB: Double = -58
+    /// Loudness at or above this fills the meter. Set a little below an ordinary speaking voice at
+    /// a laptop mic, so normal dictation reaches the top of the animation with room to spare.
+    public static let fullDB: Double = -40
 
     /// Maps the RMS of a buffer of samples (0…1 of full scale) onto 0…1, in decibels so that a
     /// quiet voice still moves the meter visibly. Digital silence and invalid input map to 0.
@@ -18,12 +18,41 @@ public enum AudioLevel {
         return min(1, max(0, (decibels - silenceDB) / (fullDB - silenceDB)))
     }
 
-    /// One animation step (about 1/30 s) from `previous` toward `target`: quicker to rise so the
-    /// meter follows a syllable, slower to fall so it glides down between words instead of twitching.
-    public static func smoothed(previous: Double, target: Double) -> Double {
-        let rate = target > previous ? 0.38 : 0.11
-        let next = previous + (target - previous) * rate
-        return abs(target - next) < 0.005 ? target : next
+    /// Eases the meter toward what the microphone hears, so the bars glide instead of twitching.
+    ///
+    /// Two stages, both measured in real elapsed time so an uneven frame rate cannot make the motion
+    /// uneven. An envelope follower rises quickly and falls slowly, which holds the level up across
+    /// the gaps between syllables. A second low-pass then rounds off the corners, so the bars never
+    /// change direction abruptly.
+    public struct Smoother: Equatable {
+        /// Seconds for the envelope to cover most of a rise, and of a fall.
+        public static let attack: Double = 0.045
+        public static let release: Double = 0.26
+        /// Seconds of extra easing applied on top of the envelope.
+        public static let glide: Double = 0.06
+
+        private var envelope: Double = 0
+        public private(set) var value: Double = 0
+
+        public init() {}
+
+        /// Advances by `dt` seconds toward `target` (0…1) and returns the new level.
+        @discardableResult
+        public mutating func step(toward target: Double, dt: Double) -> Double {
+            let goal = min(1, max(0, target))
+            let elapsed = min(0.25, max(0, dt))
+            let envelopeTime = goal > envelope ? Self.attack : Self.release
+            envelope += (goal - envelope) * (1 - exp(-elapsed / envelopeTime))
+            value += (envelope - value) * (1 - exp(-elapsed / Self.glide))
+            if goal == 0, value < 0.002 { envelope = 0; value = 0 }
+            return value
+        }
+    }
+
+    /// A smooth 0 → 1 → 0 wave over one unit of `phase`. Same span and timing as a triangle wave,
+    /// but it eases through its peaks instead of bouncing off them.
+    public static func wave(_ phase: Double) -> Double {
+        0.5 - 0.5 * cos(2 * .pi * phase)
     }
 
     /// Height of an animated bar: `resting` in silence, the full `animated` height at full level.

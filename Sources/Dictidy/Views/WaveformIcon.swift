@@ -48,13 +48,15 @@ struct WaveformIcon: View {
     private func content(side: CGFloat, barW: CGFloat) -> some View {
         switch mode {
         case .idle, .recording, .processing:
-            HStack(spacing: side * spacingRatio) {
+            // Each bar is drawn as a path at its exact fractional size. Laying bars out as framed
+            // views snaps them to whole pixels, which makes a slowly changing height tick and wobble.
+            ZStack {
                 ForEach(0..<5, id: \.self) { i in
-                    Capsule()
-                        .frame(width: barW, height: barHeight(i, side: side))
+                    Bar(index: i, width: barW, spacing: side * spacingRatio, height: barHeight(i, side: side))
                         .opacity(barOpacity(i))
                 }
             }
+            .frame(width: side, height: side)
         case .cancelled:
             // A compact X acknowledges Escape without opening a window or playing an error sound.
             ZStack {
@@ -91,8 +93,9 @@ struct WaveformIcon: View {
         case .recording:
             // Gentle, staggered equalizer (a calm 0.35…1.0 scale, offset per bar), scaled by how
             // loud the voice is. The bar never gets shorter than a round dot.
-            let animated = 0.35 + 0.65 * tri(period: 16, offset: Double(i) * 0.13)
-            let scale = CGFloat(AudioLevel.barScale(animated: Double(animated), level: level))
+            // The wave eases through its peaks rather than bouncing off them.
+            let animated = 0.35 + 0.65 * AudioLevel.wave(frame / 16 + Double(i) * 0.13)
+            let scale = CGFloat(AudioLevel.barScale(animated: animated, level: level))
             return max(side * barWidthRatio, maxH * base * scale)
         default:
             return maxH * base       // idle & processing keep the resting silhouette
@@ -117,6 +120,21 @@ struct WaveformIcon: View {
         let raw = (frame / period + offset).truncatingRemainder(dividingBy: 1)
         let p = raw < 0 ? raw + 1 : raw
         return CGFloat(1 - abs(2 * p - 1))
+    }
+}
+
+/// One of the five waveform bars: a capsule centered vertically, at its sub-pixel position and height.
+private struct Bar: Shape {
+    var index: Int
+    var width: CGFloat
+    var spacing: CGFloat
+    var height: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let total = width * 5 + spacing * 4
+        let x = rect.midX - total / 2 + CGFloat(index) * (width + spacing)
+        let bar = CGRect(x: x, y: rect.midY - height / 2, width: width, height: height)
+        return Path(roundedRect: bar, cornerRadius: width / 2)
     }
 }
 

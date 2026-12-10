@@ -283,24 +283,50 @@ print("AudioLevel")
 check("silence and invalid input read as zero",
       AudioLevel.normalized(rms: 0) == 0 && AudioLevel.normalized(rms: -1) == 0
       && AudioLevel.normalized(rms: .nan) == 0 && AudioLevel.normalized(rms: 0.001) == 0)
-check("an ordinary speaking voice fills the meter",
-      AudioLevel.normalized(rms: 0.03) == 1 && AudioLevel.normalized(rms: 0.0178) > 0.85)
-check("a clear voice fills the meter and clipping stays at one",
-      AudioLevel.normalized(rms: 0.1) == 1 && AudioLevel.normalized(rms: 1) == 1)
+check("an ordinary speaking voice fills the meter completely",
+      AudioLevel.normalized(rms: 0.0178) == 1 && AudioLevel.normalized(rms: 0.012) == 1
+      && AudioLevel.normalized(rms: 1) == 1)
 check("levels in between scale with decibels",
-      abs(AudioLevel.normalized(rms: 0.00668) - 0.5) < 0.01     // -43.5 dB, halfway between -55 and -32
-      && AudioLevel.normalized(rms: 0.01) < AudioLevel.normalized(rms: 0.03))
-check("the meter rises faster than it falls",
-      AudioLevel.smoothed(previous: 0, target: 1) > 1 - AudioLevel.smoothed(previous: 1, target: 0))
-check("one step moves well under half the distance, so the bars glide",
-      AudioLevel.smoothed(previous: 0, target: 1) < 0.5 && AudioLevel.smoothed(previous: 1, target: 0) > 0.85)
-check("smoothing settles exactly on its target", {
-    var level = 1.0
-    for _ in 0..<60 { level = AudioLevel.smoothed(previous: level, target: 0) }
-    var rising = 0.0
-    for _ in 0..<60 { rising = AudioLevel.smoothed(previous: rising, target: 0.8) }
-    return level == 0 && rising == 0.8
+      abs(AudioLevel.normalized(rms: 0.00355) - 0.5) < 0.01     // -49 dB, halfway between -58 and -40
+      && AudioLevel.normalized(rms: 0.002) < AudioLevel.normalized(rms: 0.005))
+check("the meter rises faster than it falls", {
+    var up = AudioLevel.Smoother(), down = AudioLevel.Smoother()
+    for _ in 0..<120 { down.step(toward: 1, dt: 1.0 / 60) }
+    let top = down.value
+    for _ in 0..<6 { up.step(toward: 1, dt: 1.0 / 60); down.step(toward: 0, dt: 1.0 / 60) }
+    return top > 0.99 && up.value > top - down.value
 }())
+check("the meter never jumps: each 60 fps step is small, even for a sudden shout", {
+    var smoother = AudioLevel.Smoother()
+    var previous = 0.0, largest = 0.0
+    for step in 0..<240 {
+        let target = (step / 40).isMultiple(of: 2) ? 1.0 : 0.0
+        let value = smoother.step(toward: target, dt: 1.0 / 60)
+        largest = max(largest, abs(value - previous))
+        previous = value
+    }
+    return largest < 0.12
+}())
+check("smoothing follows elapsed time, not the number of ticks", {
+    var fine = AudioLevel.Smoother(), coarse = AudioLevel.Smoother()
+    for _ in 0..<60 { fine.step(toward: 1, dt: 1.0 / 120) }
+    for _ in 0..<15 { coarse.step(toward: 1, dt: 1.0 / 30) }
+    return abs(fine.value - coarse.value) < 0.03
+}())
+check("the meter reaches full and returns to exactly zero", {
+    var smoother = AudioLevel.Smoother()
+    for _ in 0..<180 { smoother.step(toward: 1, dt: 1.0 / 60) }
+    let top = smoother.value
+    for _ in 0..<600 { smoother.step(toward: 0, dt: 1.0 / 60) }
+    return top > 0.999 && smoother.value == 0
+}())
+check("a stalled frame cannot fling the meter", {
+    var smoother = AudioLevel.Smoother()
+    return smoother.step(toward: 1, dt: 30) <= 1 && smoother.step(toward: 5, dt: -1) <= 1
+}())
+check("the wave eases between zero and one over each unit of phase",
+      AudioLevel.wave(0) == 0 && abs(AudioLevel.wave(0.5) - 1) < 1e-12 && abs(AudioLevel.wave(1)) < 1e-12
+      && abs(AudioLevel.wave(0.25) - 0.5) < 1e-12 && AudioLevel.wave(0.01) < 0.002)
 check("bars rest low in silence and play the full animation at full level",
       AudioLevel.barScale(animated: 0.9, level: 0) == 0.16
       && AudioLevel.barScale(animated: 0.9, level: 1) == 0.9

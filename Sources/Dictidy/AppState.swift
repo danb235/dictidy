@@ -685,21 +685,25 @@ final class AppState: ObservableObject {
         sounds.play(cue)
     }
 
-    /// Drives the listening animation at about 30 fps. `recordingFrame` advances by a fraction each
-    /// tick, so the wave glides at the pace it has always had (one whole frame per 90 ms) instead of
-    /// stepping, and the microphone level is eased toward what was just heard.
+    /// Drives the listening animation at about 60 fps. Both the wave and the level are computed from
+    /// real elapsed time, so a late tick shows the right position for that moment instead of a stutter.
+    /// `recordingFrame` keeps its original pace of one whole frame per 90 ms.
     private func startRecordingAnimation() {
         recordingTask?.cancel()
         recordingFrame = 0
         recordingLevel = 0
         recordingTask = Task { [weak self] in
+            let started = ProcessInfo.processInfo.systemUptime
+            var last = started
+            var smoother = AudioLevel.Smoother()
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 33_000_000)
+                try? await Task.sleep(nanoseconds: 16_000_000)
                 guard let self, !Task.isCancelled else { break }
+                let now = ProcessInfo.processInfo.systemUptime
                 let heard = AudioLevel.normalized(rms: DictationService.shared.takeLevel())
-                let level = AudioLevel.smoothed(previous: self.recordingLevel, target: heard)
-                if level != self.recordingLevel { self.recordingLevel = level }
-                self.recordingFrame += 33.0 / 90.0
+                self.recordingLevel = smoother.step(toward: heard, dt: now - last)
+                self.recordingFrame = (now - started) / 0.09
+                last = now
             }
         }
     }

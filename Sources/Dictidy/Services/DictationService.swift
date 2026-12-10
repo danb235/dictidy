@@ -49,19 +49,26 @@ final class DictationService {
     /// Identifies the current recording, so a fallback scheduled for an earlier one is ignored.
     private var recordingID = UUID()
     private static let liveFallbackDelay: TimeInterval = 1.2
-    /// Loudest buffer (RMS, 0…1 of full scale) since the level was last read. Guarded by `lock`.
-    private var loudestRMS: Float = 0
+    /// Loudest buffer (RMS, 0…1 of full scale) since the level was last read, or nil when no buffer
+    /// has arrived since then. Guarded by `lock`.
+    private var loudestRMS: Float?
+    /// RMS of the most recent buffer, and when it arrived. Guarded by `lock`.
+    private var latestRMS: Float = 0
+    private var latestBufferTime: TimeInterval = 0
     /// Small tap buffers (about 20 ms at 48 kHz) so the level meter follows speech closely.
     private static let tapBufferSize: AVAudioFrameCount = 1_024
 
-    /// The loudest the microphone has been since the previous call, as buffer RMS. Reading it resets
-    /// it, so a meter polling slower than the audio buffers arrive never misses a peak between polls.
-    /// Zero while the mic delivers silence, which is exactly what a dead or muted input looks like.
+    /// The loudest the microphone has been since the previous call, as buffer RMS, so a meter never
+    /// misses a peak between polls. A meter polling faster than buffers arrive gets the most recent
+    /// buffer again rather than a false zero. Zero while the mic delivers silence or has stopped
+    /// delivering at all, which is exactly what a dead or muted input looks like.
     func takeLevel() -> Float {
         lock.lock(); defer { lock.unlock() }
-        let level = loudestRMS
-        loudestRMS = 0
-        return level
+        if let level = loudestRMS {
+            loudestRMS = nil
+            return level
+        }
+        return ProcessInfo.processInfo.systemUptime - latestBufferTime < 0.25 ? latestRMS : 0
     }
 
     func start() throws {
@@ -70,7 +77,8 @@ final class DictationService {
         lock.lock()
         samples.removeAll(keepingCapacity: true)
         captureStartSignalled = false
-        loudestRMS = 0
+        loudestRMS = nil
+        latestRMS = 0
         recordingID = id
         lock.unlock()
         try startEngine()
@@ -156,7 +164,7 @@ final class DictationService {
             engine.stop()
         }
         engine = nil
-        lock.lock(); converter = nil; loudestRMS = 0; lock.unlock()
+        lock.lock(); converter = nil; loudestRMS = nil; latestRMS = 0; lock.unlock()
     }
 
     // MARK: - Audio thread
@@ -189,7 +197,9 @@ final class DictationService {
 
         lock.lock()
         samples.append(contentsOf: UnsafeBufferPointer(start: channel[0], count: count))
-        loudestRMS = max(loudestRMS, rms)
+        loudestRMS = max(loudestRMS ?? 0, rms)
+        latestRMS = rms
+        latestBufferTime = ProcessInfo.processInfo.systemUptime
         let id = recordingID
         let shouldSignal = peak > 0 && !captureStartSignalled
         lock.unlock()
