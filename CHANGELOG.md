@@ -9,6 +9,17 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-09
+
+### Changed
+- **A silky listening icon that reaches full height.** The waveform now moves at 60 frames a second
+  with eased motion and no pixel stepping, and an ordinary speaking voice takes it all the way to the
+  top.
+
+### Fixed
+- **No more flicker on Bluetooth mics.** The listening icon could dip between audio updates on
+  headsets like AirPods.
+
 ## [2.8.1] - 2026-12-09
 
 ### Changed
