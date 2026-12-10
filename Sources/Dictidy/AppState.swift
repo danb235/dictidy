@@ -100,6 +100,9 @@ final class AppState: ObservableObject {
     }
     /// Frame counter driving the listening pulse (like `spinnerFrame` drives the working spinner).
     @Published var recordingFrame: Int = 0
+    /// How loud the microphone is right now, 0…1, smoothed. Scales the listening animation so the
+    /// bars move with the voice and lie flat when nothing is heard.
+    @Published var recordingLevel: Double = 0
     /// Mirror of the Whisper model download/readiness status, for the Dictation settings UI.
     @Published var modelStatus: ModelStatus = .missing { didSet { updateSetupPulse() } }
     @Published var playDictationTones: Bool = true {
@@ -682,15 +685,23 @@ final class AppState: ObservableObject {
         sounds.play(cue)
     }
 
-    /// Advances `recordingFrame` on a timer so the menu-bar mic visibly pulses while listening.
+    /// Drives the listening animation. The microphone level is sampled about 22 times a second so the
+    /// bars track speech; `recordingFrame` advances on every second tick, keeping the wave's own
+    /// motion at the pace it has always had (~11 fps).
     private func startRecordingAnimation() {
         recordingTask?.cancel()
         recordingFrame = 0
+        recordingLevel = 0
         recordingTask = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 90_000_000) // ~11 fps
+                try? await Task.sleep(nanoseconds: 45_000_000)
                 guard let self, !Task.isCancelled else { break }
-                self.recordingFrame &+= 1
+                tick &+= 1
+                let heard = AudioLevel.normalized(rms: DictationService.shared.takeLevel())
+                let level = AudioLevel.smoothed(previous: self.recordingLevel, target: heard)
+                if level != self.recordingLevel { self.recordingLevel = level }
+                if tick.isMultiple(of: 2) { self.recordingFrame &+= 1 }
             }
         }
     }
@@ -698,6 +709,7 @@ final class AppState: ObservableObject {
     private func stopRecordingAnimation() {
         recordingTask?.cancel()
         recordingTask = nil
+        recordingLevel = 0
     }
 
     /// Auto-stops a runaway recording after 5 minutes (bounds memory; 5 min ≈ 18 MB of samples).

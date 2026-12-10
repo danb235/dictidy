@@ -61,7 +61,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         let icon = iconState()
-        Image(nsImage: Self.render(mode: icon.mode, frame: icon.frame))
+        Image(nsImage: Self.render(mode: icon.mode, frame: icon.frame, level: state.recordingLevel))
             .accessibilityLabel(icon.label)
             .onAppear {                                // the label is present at launch
                 maybeStartOnboarding()
@@ -105,8 +105,9 @@ struct MenuBarLabel: View {
 
     /// Rasterize the SwiftUI icon to a template NSImage. A fresh image each frame guarantees the
     /// menu-bar item repaints as the animation advances.
-    @MainActor private static func render(mode: WaveformIcon.Mode, frame: Int) -> NSImage {
-        let renderer = ImageRenderer(content: WaveformIcon(mode: mode, frame: frame).frame(width: 18, height: 18))
+    @MainActor private static func render(mode: WaveformIcon.Mode, frame: Int, level: Double) -> NSImage {
+        let renderer = ImageRenderer(content: WaveformIcon(mode: mode, frame: frame, level: level)
+            .frame(width: 18, height: 18))
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage ?? NSImage()
         image.isTemplate = true

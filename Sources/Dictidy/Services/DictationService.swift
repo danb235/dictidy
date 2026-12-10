@@ -49,6 +49,20 @@ final class DictationService {
     /// Identifies the current recording, so a fallback scheduled for an earlier one is ignored.
     private var recordingID = UUID()
     private static let liveFallbackDelay: TimeInterval = 1.2
+    /// Loudest buffer (RMS, 0…1 of full scale) since the level was last read. Guarded by `lock`.
+    private var loudestRMS: Float = 0
+    /// Small tap buffers (about 20 ms at 48 kHz) so the level meter follows speech closely.
+    private static let tapBufferSize: AVAudioFrameCount = 1_024
+
+    /// The loudest the microphone has been since the previous call, as buffer RMS. Reading it resets
+    /// it, so a meter polling slower than the audio buffers arrive never misses a peak between polls.
+    /// Zero while the mic delivers silence, which is exactly what a dead or muted input looks like.
+    func takeLevel() -> Float {
+        lock.lock(); defer { lock.unlock() }
+        let level = loudestRMS
+        loudestRMS = 0
+        return level
+    }
 
     func start() throws {
         teardownEngine()
@@ -56,6 +70,7 @@ final class DictationService {
         lock.lock()
         samples.removeAll(keepingCapacity: true)
         captureStartSignalled = false
+        loudestRMS = 0
         recordingID = id
         lock.unlock()
         try startEngine()
@@ -98,7 +113,7 @@ final class DictationService {
         }
         lock.lock(); self.converter = converter; lock.unlock()
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+        input.installTap(onBus: 0, bufferSize: Self.tapBufferSize, format: inputFormat) { [weak self] buffer, _ in
             self?.append(buffer)
         }
         engine.prepare()
@@ -141,7 +156,7 @@ final class DictationService {
             engine.stop()
         }
         engine = nil
-        lock.lock(); converter = nil; lock.unlock()
+        lock.lock(); converter = nil; loudestRMS = 0; lock.unlock()
     }
 
     // MARK: - Audio thread
@@ -169,9 +184,12 @@ final class DictationService {
         // Bluetooth link that is still connecting.
         var peak: Float = 0
         vDSP_maxmgv(channel[0], 1, &peak, vDSP_Length(count))
+        var rms: Float = 0
+        vDSP_rmsqv(channel[0], 1, &rms, vDSP_Length(count))
 
         lock.lock()
         samples.append(contentsOf: UnsafeBufferPointer(start: channel[0], count: count))
+        loudestRMS = max(loudestRMS, rms)
         let id = recordingID
         let shouldSignal = peak > 0 && !captureStartSignalled
         lock.unlock()

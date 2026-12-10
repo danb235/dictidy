@@ -279,6 +279,31 @@ do {
           Corrections.promptSection([Correction(heard: "x", replacement: " ")]) == nil)
 }
 
+print("AudioLevel")
+check("silence and invalid input read as zero",
+      AudioLevel.normalized(rms: 0) == 0 && AudioLevel.normalized(rms: -1) == 0
+      && AudioLevel.normalized(rms: .nan) == 0 && AudioLevel.normalized(rms: 0.001) == 0)
+check("a clear voice fills the meter and clipping stays at one",
+      AudioLevel.normalized(rms: 0.1) == 1 && AudioLevel.normalized(rms: 1) == 1)
+check("levels in between scale with decibels",
+      abs(AudioLevel.normalized(rms: 0.0178) - 0.5) < 0.01      // -35 dB, halfway between -50 and -20
+      && AudioLevel.normalized(rms: 0.01) < AudioLevel.normalized(rms: 0.03))
+check("the meter rises faster than it falls",
+      AudioLevel.smoothed(previous: 0, target: 1) > 1 - AudioLevel.smoothed(previous: 1, target: 0))
+check("smoothing settles exactly on its target", {
+    var level = 1.0
+    for _ in 0..<60 { level = AudioLevel.smoothed(previous: level, target: 0) }
+    var rising = 0.0
+    for _ in 0..<60 { rising = AudioLevel.smoothed(previous: rising, target: 0.8) }
+    return level == 0 && rising == 0.8
+}())
+check("bars rest low in silence and play the full animation at full level",
+      AudioLevel.barScale(animated: 0.9, level: 0) == 0.16
+      && AudioLevel.barScale(animated: 0.9, level: 1) == 0.9
+      && AudioLevel.barScale(animated: 0.9, level: 7) == 0.9
+      && AudioLevel.barScale(animated: 0.9, level: -1) == 0.16
+      && AudioLevel.barScale(animated: 0.35, level: 0.5) < AudioLevel.barScale(animated: 1, level: 0.5))
+
 print("menuTooltip")
 check("short text is returned as is", menuTooltip("Hello there.") == "Hello there.")
 check("empty and blank text have no tooltip", menuTooltip("") == nil && menuTooltip(" \n\t\n ") == nil)

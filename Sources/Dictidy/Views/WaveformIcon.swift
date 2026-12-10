@@ -1,4 +1,5 @@
 import SwiftUI
+import DictidyKit
 
 /// Dictidy menu-bar glyph — the **Equalizer** waveform family.
 ///
@@ -11,7 +12,7 @@ import SwiftUI
 /// while working. No macOS-14-only `symbolEffect` is required, so it runs on the macOS 13 target.
 ///
 /// Usage (in the `MenuBarExtra` label — see `MenuBarExtra+Icon.swift`):
-///     WaveformIcon(mode: .recording, frame: state.recordingFrame)
+///     WaveformIcon(mode: .recording, frame: state.recordingFrame, level: state.recordingLevel)
 ///         .frame(width: 18, height: 18)
 struct WaveformIcon: View {
 
@@ -21,6 +22,9 @@ struct WaveformIcon: View {
     /// Steps once per animation tick. Ignored by `.idle`, `.cancelled`, and `.error`; drives the pulse
     /// for `.setup` and the motion for `.recording` / `.processing`.
     var frame: Int = 0
+    /// Microphone level, 0…1, used only by `.recording`. At 1 the bars play the full equalizer
+    /// animation; at 0 they lie nearly flat, which is what a mic that hears nothing looks like.
+    var level: Double = 1
 
     /// The resting waveform silhouette — symmetric half-heights (0…1 of the drawable height).
     private static let profile: [CGFloat] = [0.42, 0.68, 1.0, 0.68, 0.42]
@@ -85,9 +89,11 @@ struct WaveformIcon: View {
         let base = WaveformIcon.profile[i]
         switch mode {
         case .recording:
-            // Gentle, staggered equalizer — a calm 0.35…1.0 scale, offset per bar.
-            let scale = 0.35 + 0.65 * tri(period: 16, offset: Double(i) * 0.13)
-            return maxH * base * scale
+            // Gentle, staggered equalizer (a calm 0.35…1.0 scale, offset per bar), scaled by how
+            // loud the voice is. The bar never gets shorter than a round dot.
+            let animated = 0.35 + 0.65 * tri(period: 16, offset: Double(i) * 0.13)
+            let scale = CGFloat(AudioLevel.barScale(animated: Double(animated), level: level))
+            return max(side * barWidthRatio, maxH * base * scale)
         default:
             return maxH * base       // idle & processing keep the resting silhouette
         }

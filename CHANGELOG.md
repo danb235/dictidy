@@ -9,6 +9,11 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+### Changed
+- **The listening icon moves with your voice.** The menu bar waveform now rises and falls with how
+  loud the microphone hears you, instead of looping on its own. If the bars stay flat while you talk,
+  your mic is not picking you up.
+
 ## [2.7.0] - 2026-12-04
 
 ### Changed
