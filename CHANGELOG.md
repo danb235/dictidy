@@ -9,6 +9,13 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+## [2.8.3] - 2026-12-10
+
+### Fixed
+- **The listening icon reacts to your voice again.** In 2.8.2 an ordinary speaking voice pinned it at
+  full, so it looked like the old loop. It now fits itself to your microphone and your voice: the
+  bars drop in pauses and reach the top on your loudest syllables, on any mic.
+
 ## [2.8.2] - 2026-12-09
 
 ### Changed
