@@ -5,9 +5,10 @@ import Foundation
 public enum AudioLevel {
 
     /// Loudness at or below this reads as silence: room tone and the hiss of an open mic.
-    public static let silenceDB: Double = -50
-    /// Loudness at or above this fills the meter: a clear speaking voice close to the mic.
-    public static let fullDB: Double = -20
+    public static let silenceDB: Double = -55
+    /// Loudness at or above this fills the meter. Set at an ordinary speaking voice an arm's length
+    /// from a laptop mic, so normal dictation plays the whole animation instead of half of it.
+    public static let fullDB: Double = -32
 
     /// Maps the RMS of a buffer of samples (0…1 of full scale) onto 0…1, in decibels so that a
     /// quiet voice still moves the meter visibly. Digital silence and invalid input map to 0.
@@ -17,10 +18,10 @@ public enum AudioLevel {
         return min(1, max(0, (decibels - silenceDB) / (fullDB - silenceDB)))
     }
 
-    /// One animation step from `previous` toward `target`: quick to rise so the meter jumps with a
-    /// syllable, slower to fall so it settles instead of flickering between words.
+    /// One animation step (about 1/30 s) from `previous` toward `target`: quicker to rise so the
+    /// meter follows a syllable, slower to fall so it glides down between words instead of twitching.
     public static func smoothed(previous: Double, target: Double) -> Double {
-        let rate = target > previous ? 0.65 : 0.22
+        let rate = target > previous ? 0.38 : 0.11
         let next = previous + (target - previous) * rate
         return abs(target - next) < 0.005 ? target : next
     }

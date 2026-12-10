@@ -283,13 +283,17 @@ print("AudioLevel")
 check("silence and invalid input read as zero",
       AudioLevel.normalized(rms: 0) == 0 && AudioLevel.normalized(rms: -1) == 0
       && AudioLevel.normalized(rms: .nan) == 0 && AudioLevel.normalized(rms: 0.001) == 0)
+check("an ordinary speaking voice fills the meter",
+      AudioLevel.normalized(rms: 0.03) == 1 && AudioLevel.normalized(rms: 0.0178) > 0.85)
 check("a clear voice fills the meter and clipping stays at one",
       AudioLevel.normalized(rms: 0.1) == 1 && AudioLevel.normalized(rms: 1) == 1)
 check("levels in between scale with decibels",
-      abs(AudioLevel.normalized(rms: 0.0178) - 0.5) < 0.01      // -35 dB, halfway between -50 and -20
+      abs(AudioLevel.normalized(rms: 0.00668) - 0.5) < 0.01     // -43.5 dB, halfway between -55 and -32
       && AudioLevel.normalized(rms: 0.01) < AudioLevel.normalized(rms: 0.03))
 check("the meter rises faster than it falls",
       AudioLevel.smoothed(previous: 0, target: 1) > 1 - AudioLevel.smoothed(previous: 1, target: 0))
+check("one step moves well under half the distance, so the bars glide",
+      AudioLevel.smoothed(previous: 0, target: 1) < 0.5 && AudioLevel.smoothed(previous: 1, target: 0) > 0.85)
 check("smoothing settles exactly on its target", {
     var level = 1.0
     for _ in 0..<60 { level = AudioLevel.smoothed(previous: level, target: 0) }

@@ -7,7 +7,7 @@ import DictidyKit
 /// automatically to light and dark menu bars. Every state is a variation of the same
 /// five-bar waveform, so the icon always reads as "the same app, doing something".
 ///
-/// All motion is driven by an integer `frame` counter — reuse the frame counters the app
+/// All motion is driven by a `frame` counter. Reuse the frame counters the app
 /// already publishes: `AppState.recordingFrame` while listening and `AppState.spinnerFrame`
 /// while working. No macOS-14-only `symbolEffect` is required, so it runs on the macOS 13 target.
 ///
@@ -21,7 +21,7 @@ struct WaveformIcon: View {
     var mode: Mode
     /// Steps once per animation tick. Ignored by `.idle`, `.cancelled`, and `.error`; drives the pulse
     /// for `.setup` and the motion for `.recording` / `.processing`.
-    var frame: Int = 0
+    var frame: Double = 0
     /// Microphone level, 0…1, used only by `.recording`. At 1 the bars play the full equalizer
     /// animation; at 0 they lie nearly flat, which is what a mic that hears nothing looks like.
     var level: Double = 1
@@ -114,7 +114,7 @@ struct WaveformIcon: View {
 
     /// Triangle wave 0 → 1 → 0 derived from the integer frame counter.
     private func tri(period: Double, offset: Double = 0) -> CGFloat {
-        let raw = (Double(frame) / period + offset).truncatingRemainder(dividingBy: 1)
+        let raw = (frame / period + offset).truncatingRemainder(dividingBy: 1)
         let p = raw < 0 ? raw + 1 : raw
         return CGFloat(1 - abs(2 * p - 1))
     }

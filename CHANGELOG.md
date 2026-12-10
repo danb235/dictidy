@@ -9,6 +9,12 @@ Release notes and shown in the app's "Update available" screen. To cut a release
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-09
+
+### Changed
+- **A smoother, livelier listening icon.** The waveform now glides instead of jumping, and it is about
+  twice as sensitive, so an ordinary speaking voice plays the full animation.
+
 ## [2.8.0] - 2026-12-09
 
 ### Changed

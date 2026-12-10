@@ -94,18 +94,18 @@ struct MenuBarLabel: View {
         openWindow(id: "onboarding")
     }
 
-    private func iconState() -> (mode: WaveformIcon.Mode, frame: Int, label: String) {
+    private func iconState() -> (mode: WaveformIcon.Mode, frame: Double, label: String) {
         if state.isRecording { return (.recording, state.recordingFrame, "Recording") }
-        if state.isWorking { return (.processing, state.spinnerFrame, "Working") }
+        if state.isWorking { return (.processing, Double(state.spinnerFrame), "Working") }
         if state.showCancellationFlash { return (.cancelled, 0, "Cancelled") }
         if state.showErrorFlash { return (.error, 0, "No text selected") }
-        if state.needsSetup || state.dictationNeedsSetup { return (.setup, state.setupFrame, "Setup needed") }
+        if state.needsSetup || state.dictationNeedsSetup { return (.setup, Double(state.setupFrame), "Setup needed") }
         return (.idle, 0, "Dictidy")
     }
 
     /// Rasterize the SwiftUI icon to a template NSImage. A fresh image each frame guarantees the
     /// menu-bar item repaints as the animation advances.
-    @MainActor private static func render(mode: WaveformIcon.Mode, frame: Int, level: Double) -> NSImage {
+    @MainActor private static func render(mode: WaveformIcon.Mode, frame: Double, level: Double) -> NSImage {
         let renderer = ImageRenderer(content: WaveformIcon(mode: mode, frame: frame, level: level)
             .frame(width: 18, height: 18))
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2

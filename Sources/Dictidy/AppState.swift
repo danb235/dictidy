@@ -99,7 +99,7 @@ final class AppState: ObservableObject {
         }
     }
     /// Frame counter driving the listening pulse (like `spinnerFrame` drives the working spinner).
-    @Published var recordingFrame: Int = 0
+    @Published var recordingFrame: Double = 0
     /// How loud the microphone is right now, 0…1, smoothed. Scales the listening animation so the
     /// bars move with the voice and lie flat when nothing is heard.
     @Published var recordingLevel: Double = 0
@@ -685,23 +685,21 @@ final class AppState: ObservableObject {
         sounds.play(cue)
     }
 
-    /// Drives the listening animation. The microphone level is sampled about 22 times a second so the
-    /// bars track speech; `recordingFrame` advances on every second tick, keeping the wave's own
-    /// motion at the pace it has always had (~11 fps).
+    /// Drives the listening animation at about 30 fps. `recordingFrame` advances by a fraction each
+    /// tick, so the wave glides at the pace it has always had (one whole frame per 90 ms) instead of
+    /// stepping, and the microphone level is eased toward what was just heard.
     private func startRecordingAnimation() {
         recordingTask?.cancel()
         recordingFrame = 0
         recordingLevel = 0
         recordingTask = Task { [weak self] in
-            var tick = 0
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 45_000_000)
+                try? await Task.sleep(nanoseconds: 33_000_000)
                 guard let self, !Task.isCancelled else { break }
-                tick &+= 1
                 let heard = AudioLevel.normalized(rms: DictationService.shared.takeLevel())
                 let level = AudioLevel.smoothed(previous: self.recordingLevel, target: heard)
                 if level != self.recordingLevel { self.recordingLevel = level }
-                if tick.isMultiple(of: 2) { self.recordingFrame &+= 1 }
+                self.recordingFrame += 33.0 / 90.0
             }
         }
     }
