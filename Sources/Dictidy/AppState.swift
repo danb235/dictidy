@@ -695,12 +695,14 @@ final class AppState: ObservableObject {
         recordingTask = Task { [weak self] in
             let started = ProcessInfo.processInfo.systemUptime
             var last = started
+            var range = AudioLevel.AutoRange()
             var smoother = AudioLevel.Smoother()
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 16_000_000)
                 guard let self, !Task.isCancelled else { break }
                 let now = ProcessInfo.processInfo.systemUptime
-                let heard = AudioLevel.normalized(rms: DictationService.shared.takeLevel())
+                let loudness = AudioLevel.decibels(rms: DictationService.shared.takeLevel())
+                let heard = range.level(decibels: loudness, dt: now - last)
                 self.recordingLevel = smoother.step(toward: heard, dt: now - last)
                 self.recordingFrame = (now - started) / 0.09
                 last = now

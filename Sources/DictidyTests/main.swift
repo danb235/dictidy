@@ -280,15 +280,43 @@ do {
 }
 
 print("AudioLevel")
-check("silence and invalid input read as zero",
-      AudioLevel.normalized(rms: 0) == 0 && AudioLevel.normalized(rms: -1) == 0
-      && AudioLevel.normalized(rms: .nan) == 0 && AudioLevel.normalized(rms: 0.001) == 0)
-check("an ordinary speaking voice fills the meter completely",
-      AudioLevel.normalized(rms: 0.0178) == 1 && AudioLevel.normalized(rms: 0.012) == 1
-      && AudioLevel.normalized(rms: 1) == 1)
-check("levels in between scale with decibels",
-      abs(AudioLevel.normalized(rms: 0.00355) - 0.5) < 0.01     // -49 dB, halfway between -58 and -40
-      && AudioLevel.normalized(rms: 0.002) < AudioLevel.normalized(rms: 0.005))
+check("decibels reads RMS on a log scale and treats silence as the quietest value",
+      abs(AudioLevel.decibels(rms: 0.1) + 20) < 1e-4 && abs(AudioLevel.decibels(rms: 1)) < 1e-9
+      && AudioLevel.decibels(rms: 0) == AudioLevel.quietestDB
+      && AudioLevel.decibels(rms: -1) == AudioLevel.quietestDB
+      && AudioLevel.decibels(rms: .nan) == AudioLevel.quietestDB)
+/// A crude talker: loud syllables, softer ones, and a pause, repeating, over steady room noise.
+func talk(offset: Double, noise: Double, seconds: Double = 6) -> [Double] {
+    var range = AudioLevel.AutoRange()
+    return (0..<Int(seconds * 60)).map { tick in
+        let phase = tick % 60
+        let loudness = phase < 20 ? -30.0 : phase < 40 ? -40.0 : noise - offset
+        return range.level(decibels: loudness + offset, dt: 1.0 / 60)
+    }
+}
+check("the scale fits the voice: loud syllables reach the top and pauses drop to nothing", {
+    let levels = talk(offset: 0, noise: -60).suffix(120)
+    return levels.max()! > 0.95 && levels.min()! == 0 && levels.contains { $0 > 0.2 && $0 < 0.8 }
+}())
+check("a mic 25 dB hotter or 12 dB quieter shows the same motion", {
+    // Long enough for the noise floor to settle on each room.
+    let normal = Array(talk(offset: 0, noise: -60, seconds: 25).suffix(120))
+    let hot = Array(talk(offset: 25, noise: -45, seconds: 25).suffix(120))
+    let quiet = Array(talk(offset: -12, noise: -70, seconds: 25).suffix(120))
+    func close(_ a: [Double], _ b: [Double]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) < 0.15 } }
+    return close(normal, hot) && close(normal, quiet)
+}())
+check("a loud voice does not pin the meter: softer syllables still read lower",
+      { let l = Array(talk(offset: 25, noise: -45).suffix(60)); return l[30] < l[10] - 0.2 }())
+check("steady hiss with no voice stays flat, and so does a dead mic", {
+    var hiss = AudioLevel.AutoRange(), dead = AudioLevel.AutoRange()
+    let hissLevels = (0..<600).map { hiss.level(decibels: -60 + Double($0 % 3), dt: 1.0 / 60) }
+    let deadLevels = (0..<600).map { _ in dead.level(decibels: AudioLevel.quietestDB, dt: 1.0 / 60) }
+    return hissLevels.suffix(300).max()! == 0 && deadLevels.max()! == 0 && dead == AudioLevel.AutoRange()
+}())
+check("the scale never collapses below its minimum span",
+      { var r = AudioLevel.AutoRange(); for _ in 0..<6000 { _ = r.level(decibels: -90, dt: 1.0 / 60) }
+        return r.peakDB - r.floorDB >= 18 && r.floorDB >= -75 }())
 check("the meter rises faster than it falls", {
     var up = AudioLevel.Smoother(), down = AudioLevel.Smoother()
     for _ in 0..<120 { down.step(toward: 1, dt: 1.0 / 60) }
